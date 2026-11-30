@@ -29,6 +29,12 @@ The defaults are 25,000 characters and at most 30 chunks. Use `--max-posts N`
 to change the cap, and `--dry-run` to see the estimate without writing files.
 Limits are estimates and may differ from a platform's current rules.
 
+Gzip is the default codec; use `--codec lzma` for higher compression. To stream
+the posts instead of writing `posts.txt`, create the output directory first and
+run `postpocket pack ./tiny-app.html --stdout > bundle/posts.txt`. The manifest
+and decoder are still written to the output directory; keep the manifest next
+to the redirected posts for unpacking. Size reports go to stderr in this mode.
+
 ## What it is
 
 - **A tool, not a stunt.** Any file, any platform char-limit, reproducible output.

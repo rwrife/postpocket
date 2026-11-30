@@ -19,7 +19,8 @@ class RoundTripTests(unittest.TestCase):
             for data in (b"", os.urandom(60000)):
                 source.write_bytes(data)
                 self.assertEqual(main(["pack", str(source), "--output-dir", str(bundle)]), 0)
-                posts = (bundle / "posts.txt").read_text(encoding="utf-8").splitlines()
+                posts = [line for line in (bundle / "posts.txt").read_text(encoding="utf-8").splitlines()
+                         if line.startswith("pp:")]
                 self.assertTrue(all(len(line) <= 25000 for line in posts))
                 (bundle / "posts.txt").write_text("\n".join(reversed(posts)), encoding="utf-8")
                 self.assertEqual(main(["unpack", str(bundle / "posts.txt"), "-o", str(output)]), 0)

@@ -5,9 +5,9 @@ import json
 from .codec import sha256
 
 
-def build(name: str, data: bytes, chunks: int) -> dict:
+def build(name: str, data: bytes, chunks: int, method: str = "gzip") -> dict:
     return {"version": 1, "name": name, "size": len(data), "chunks": chunks,
-            "sha256": sha256(data), "codec": "gzip"}
+            "sha256": sha256(data), "codec": method}
 
 
 def parse(text: str) -> dict:
@@ -18,7 +18,7 @@ def parse(text: str) -> dict:
     if not isinstance(manifest, dict):
         raise ValueError("manifest must be an object")
     if (type(manifest.get("version")) is not int or manifest["version"] != 1
-            or manifest.get("codec") != "gzip"):
+            or manifest.get("codec") not in ("gzip", "lzma")):
         raise ValueError("unsupported manifest version or codec")
     if (not isinstance(manifest.get("name"), str) or not manifest["name"]
             or type(manifest.get("size")) is not int or manifest["size"] < 0

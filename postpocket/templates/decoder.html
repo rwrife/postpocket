@@ -29,12 +29,20 @@ fflate 0.8.2, https://github.com/101arrowz/fflate
 /* FFLATE_SOURCE */
   </script>
   <script>
+/*
+LZMA-JS 2.3.2, https://github.com/LZMA-JS/LZMA-JS
+Modified to return raw bytes instead of guessing text encoding.
+/* LZMA_LICENSE */
+*/
+/* LZMA_SOURCE */
+  </script>
+  <script>
 async function decodePosts(postsText, manifestText) {
   let manifest;
   try { manifest = JSON.parse(manifestText); }
   catch { throw new Error("Invalid manifest JSON."); }
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) ||
-      manifest.version !== 1 || manifest.codec !== "gzip" ||
+      manifest.version !== 1 || !["gzip", "lzma"].includes(manifest.codec) ||
       typeof manifest.name !== "string" || !manifest.name ||
       !Number.isSafeInteger(manifest.size) || manifest.size < 0 ||
       !Number.isSafeInteger(manifest.chunks) || manifest.chunks < 1 ||
@@ -66,8 +74,16 @@ async function decodePosts(postsText, manifestText) {
   try {
     const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - encoded.length % 4) % 4);
     const binary = atob(base64);
-    data = fflate.gunzipSync(Uint8Array.from(binary, c => c.charCodeAt(0)));
-  } catch { throw new Error("Invalid or corrupt base64 or gzip data."); }
+    const compressed = Uint8Array.from(binary, c => c.charCodeAt(0));
+    if (manifest.codec === "gzip") {
+      data = fflate.gunzipSync(compressed);
+    } else {
+      const bytes = await new Promise((resolve, reject) => {
+        LZMA.decompress(compressed, (result, error) => error ? reject(error) : resolve(result));
+      });
+      data = Uint8Array.from(bytes, byte => byte & 255);
+    }
+  } catch { throw new Error("Invalid or corrupt base64 or compressed data."); }
   if (!globalThis.crypto || !globalThis.crypto.subtle) throw new Error("SHA-256 is unavailable in this browser.");
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)),
                             byte => byte.toString(16).padStart(2, "0")).join("");

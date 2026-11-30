@@ -5,7 +5,7 @@ const { webcrypto } = require("node:crypto");
 const [htmlPath, postsPath, manifestPath] = process.argv.slice(2);
 const html = fs.readFileSync(htmlPath, "utf8");
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-const context = vm.createContext({ crypto: webcrypto, atob });
+const context = vm.createContext({ crypto: webcrypto, atob, setTimeout });
 for (const script of scripts) vm.runInContext(script[1], context);
 context.decodePosts(fs.readFileSync(postsPath, "utf8"), fs.readFileSync(manifestPath, "utf8"))
   .then(result => process.stdout.write(Buffer.from(result.data).toString("base64")))

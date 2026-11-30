@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--limit", type=int, help="Override the post character limit")
     pack.add_argument("--max-posts", type=int, default=30, help="Maximum chunks (default: 30)")
     pack.add_argument("--dry-run", action="store_true", help="Report size without writing a bundle")
+    pack.add_argument("--codec", choices=["gzip", "lzma"], default="gzip")
+    pack.add_argument("--stdout", action="store_true", help="Write posts to stdout instead of posts.txt")
     unpack = commands.add_parser("unpack", help="Rebuild a file from posts")
     unpack.add_argument("posts", type=Path)
     unpack.add_argument("-o", "--output", type=Path, required=True)
@@ -35,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "pack":
             limit = presets.resolve(args.platform, args.limit)
             bundle.pack(args.file, args.output_dir, limit=limit, max_posts=args.max_posts,
-                        dry_run=args.dry_run)
+                        dry_run=args.dry_run, method=args.codec, stdout=args.stdout)
         else:
             bundle.unpack(args.posts, args.output)
     except (OSError, UnicodeError, ValueError) as exc:
