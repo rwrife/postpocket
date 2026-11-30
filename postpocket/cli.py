@@ -13,7 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"postpocket {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="Show environment information")
-    pack = commands.add_parser("pack", help="Pack a file into posts")
+    pack = commands.add_parser("pack", help="Pack a file or folder into posts")
     pack.add_argument("file", type=Path)
     pack.add_argument("--output-dir", type=Path, default=Path("bundle"))
     pack.add_argument("--platform", choices=[*presets.PRESETS, "custom"],
