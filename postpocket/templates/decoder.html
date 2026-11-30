@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Postpocket decoder</title>
+</head>
+<body>
+  <main>
+    <h1>Postpocket decoder</h1>
+    <p>Paste the post lines and the contents of the accompanying manifest.</p>
+    <label for="posts">Post lines</label>
+    <textarea id="posts" rows="12" cols="80"></textarea>
+    <label for="manifest">Manifest JSON</label>
+    <textarea id="manifest" rows="8" cols="80"></textarea>
+    <button id="decode" type="button">Decode and download</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>
