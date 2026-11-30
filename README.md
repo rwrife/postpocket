@@ -26,6 +26,11 @@ Run `postpocket verify ./bundle/posts.txt` to check a thread before unpacking.
 It also verifies the SHA-256 when an adjacent `manifest.json` is available;
 without a manifest, only chunk structure and base64 are checked.
 
+For a small file, `postpocket pack ./tiny-app.html --mode data-url` prints one
+offline `data:text/html` URL. Paste it into a browser's address bar and use its
+download button. The command refuses URLs longer than 200,000 characters;
+browser limits vary. This mode uses gzip and does not create a thread or bundle.
+
 Alternatively, open `bundle/decoder.html` locally and paste the contents of
 `posts.txt` and `manifest.json`. Decoding and verification happen in your browser.
 
