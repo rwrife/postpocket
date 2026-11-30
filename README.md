@@ -22,6 +22,10 @@ postpocket unpack ./bundle/posts.txt -o rebuilt.html
 python -c "from pathlib import Path; assert Path('tiny-app.html').read_bytes() == Path('rebuilt.html').read_bytes(); print('Round trip OK')"
 ```
 
+Run `postpocket verify ./bundle/posts.txt` to check a thread before unpacking.
+It also verifies the SHA-256 when an adjacent `manifest.json` is available;
+without a manifest, only chunk structure and base64 are checked.
+
 Alternatively, open `bundle/decoder.html` locally and paste the contents of
 `posts.txt` and `manifest.json`. Decoding and verification happen in your browser.
 
