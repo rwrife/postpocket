@@ -7,10 +7,23 @@ from pathlib import Path
 from . import chunker, codec, manifest
 
 
-def pack(source: Path, destination: Path) -> None:
+def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int = 30,
+         dry_run: bool = False) -> None:
+    if max_posts < 1:
+        raise ValueError("maximum post count must be positive")
     data = source.read_bytes()
-    posts = chunker.split(codec.encode(data), codec.sha256(data)[:12])
-    metadata = manifest.build(source.name, data, len(posts))
+    encoded = codec.encode(data)
+    identifier = codec.sha256(data)[:12]
+    _, total = chunker.plan(len(encoded), identifier, limit)
+    print(f"Input: {len(data)} bytes; encoded: {len(encoded)} characters; "
+          f"posts: {total}; limit: {limit} characters per post")
+    if total > max_posts:
+        raise ValueError(f"requires {total} posts, exceeding --max-posts {max_posts}; "
+                         "increase the limit or use a smaller file")
+    if dry_run:
+        return
+    posts = chunker.split(encoded, identifier, limit)
+    metadata = manifest.build(source.name, data, total)
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "posts.txt").write_text("\n".join(posts) + "\n", encoding="utf-8")
     (destination / "manifest.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

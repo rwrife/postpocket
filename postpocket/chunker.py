@@ -5,17 +5,22 @@ import re
 LINE = re.compile(r"pp:([0-9a-f]{12}):([1-9][0-9]*)/([1-9][0-9]*):([A-Za-z0-9_-]+)")
 
 
-def split(data: str, identifier: str, limit: int = 25000) -> list[str]:
+def plan(data_length: int, identifier: str, limit: int = 25000) -> tuple[int, int]:
     digits = 1
     while True:
         capacity = limit - len(f"pp:{identifier}:{'9' * digits}/{'9' * digits}:")
         if capacity <= 0:
             raise ValueError("post limit is too small for a chunk header")
-        total = (len(data) + capacity - 1) // capacity
+        total = (data_length + capacity - 1) // capacity
         new_digits = len(str(total))
         if new_digits <= digits:
             break
         digits = new_digits
+    return capacity, total
+
+
+def split(data: str, identifier: str, limit: int = 25000) -> list[str]:
+    capacity, total = plan(len(data), identifier, limit)
     return [f"pp:{identifier}:{index + 1}/{total}:{data[index * capacity:(index + 1) * capacity]}"
             for index in range(total)]
 

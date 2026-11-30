@@ -11,7 +11,6 @@ Inspired by the "Minecraft from a single tweet" party trick — but made into an
 Requires Python 3.11 or newer. Install from a checkout with `pip install .`,
 then run `postpocket --version` or `postpocket doctor`.
 Packing and unpacking work in the terminal and in the offline browser decoder.
-Platform presets are planned but not yet available.
 
 ```
 # pack a file into a paste-ready thread
@@ -23,6 +22,12 @@ postpocket unpack ./bundle/posts.txt -o rebuilt.html
 
 Alternatively, open `bundle/decoder.html` locally and paste the contents of
 `posts.txt` and `manifest.json`. Decoding and verification happen in your browser.
+
+Use `--platform x`, `x-free`, `mastodon`, or `bluesky` to select a character
+limit; `--limit N` overrides it (or supplies a limit for `--platform custom`).
+The defaults are 25,000 characters and at most 30 chunks. Use `--max-posts N`
+to change the cap, and `--dry-run` to see the estimate without writing files.
+Limits are estimates and may differ from a platform's current rules.
 
 ## What it is
 
