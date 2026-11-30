@@ -10,15 +10,14 @@ Inspired by the "Minecraft from a single tweet" party trick — but made into an
 
 Requires Python 3.11 or newer. Install from a checkout with `pip install .`,
 then run `postpocket --version` or `postpocket doctor`.
-Packing and unpacking are not implemented yet; the example below describes
-the planned interface.
+Packing and unpacking work in the terminal. The browser decoder and platform
+presets are planned but not yet available.
 
 ```
 # pack a file into a paste-ready thread
-postpocket pack ./tiny-app.html --platform x
+postpocket pack ./tiny-app.html
 
-# ...paste the chunks into the browser decoder (bundle/decoder.html) to get the file back
-# or round-trip headlessly:
+# Rebuild using posts.txt and the adjacent manifest.json:
 postpocket unpack ./bundle/posts.txt -o rebuilt.html
 ```
 

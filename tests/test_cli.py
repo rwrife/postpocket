@@ -13,13 +13,5 @@ class CliTests(unittest.TestCase):
         self.assertIn("Python", output.getvalue())
         self.assertIn("Postpocket", output.getvalue())
 
-    def test_pack_and_unpack_are_explicit_stubs(self):
-        for command in ("pack", "unpack"):
-            with self.subTest(command=command), contextlib.redirect_stderr(io.StringIO()):
-                with self.assertRaises(SystemExit) as error:
-                    main([command])
-                self.assertEqual(error.exception.code, 2)
-
-
 if __name__ == "__main__":
     unittest.main()
