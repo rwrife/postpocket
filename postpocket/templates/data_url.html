@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Postpocket single-file download</title>
+</head>
+<body>
+  <main>
+    <h1>Postpocket</h1>
+    <p id="status" role="status">Preparing your file...</p>
+    <button id="download" type="button" disabled>Download file</button>
+  </main>
+  <script>
+const payload = /* PAYLOAD */;
+const filename = /* FILENAME */;
+const ready = (async () => {
+ try {
+  if (typeof DecompressionStream === "undefined") throw new Error("This browser does not support gzip decompression.");
+  const compressed = Uint8Array.from(atob(payload), c => c.charCodeAt(0));
+  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const data = await new Response(stream).arrayBuffer();
+  const status = document.getElementById("status");
+  status.textContent = `Ready to download ${filename} (${data.byteLength} bytes).`;
+  const button = document.getElementById("download");
+  button.disabled = false;
+  button.addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([data], {type: "application/octet-stream"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename.replace(/[\\/]/g, "_");
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  });
+ } catch (error) {
+  document.getElementById("status").textContent = `Unable to decode: ${error.message}`;
+ }
+})();
+  </script>
+</body>
+</html>

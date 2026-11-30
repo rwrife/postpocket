@@ -8,7 +8,7 @@ import warnings
 from pathlib import Path
 
 from . import __version__
-from . import bundle, presets, verify
+from . import bundle, data_url, presets, verify
 
 
 def _passphrase(prompt: str) -> str:
@@ -27,11 +27,12 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("doctor", help="Show environment information")
     pack = commands.add_parser("pack", help="Pack a file or folder into posts")
     pack.add_argument("file", type=Path)
-    pack.add_argument("--output-dir", type=Path, default=Path("bundle"))
+    pack.add_argument("--output-dir", type=Path)
+    pack.add_argument("--mode", choices=["thread", "data-url"], default="thread")
     pack.add_argument("--platform", choices=[*presets.PRESETS, "custom"],
                       help="Use a platform's character limit")
     pack.add_argument("--limit", type=int, help="Override the post character limit")
-    pack.add_argument("--max-posts", type=int, default=30, help="Maximum thread posts including the intro (default: 30)")
+    pack.add_argument("--max-posts", type=int, help="Maximum thread posts including the intro (default: 30)")
     pack.add_argument("--dry-run", action="store_true", help="Report size without writing a bundle")
     pack.add_argument("--codec", choices=["gzip", "lzma"], default="gzip")
     pack.add_argument("--stdout", action="store_true", help="Write posts to stdout instead of posts.txt")
@@ -51,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
+        if args.command == "pack" and args.mode == "data-url" and args.password:
+            raise ValueError("data-url mode does not support encryption")
         password = None
         if args.password:
             password = _passphrase("Passphrase: ")
@@ -59,9 +62,17 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "pack" and password != _passphrase("Confirm passphrase: "):
                 raise ValueError("passphrases do not match")
         if args.command == "pack":
-            limit = presets.resolve(args.platform, args.limit)
-            bundle.pack(args.file, args.output_dir, limit=limit, max_posts=args.max_posts,
-                        dry_run=args.dry_run, method=args.codec, stdout=args.stdout, password=password)
+            if args.mode == "data-url":
+                if (args.platform is not None or args.limit is not None or args.max_posts is not None
+                        or args.output_dir is not None or args.codec != "gzip"):
+                    raise ValueError("data-url mode does not support thread limits, output directories, or LZMA")
+                url = data_url.create(args.file)
+                print(f"Data URL: {len(url)} characters" if args.dry_run else url)
+            else:
+                limit = presets.resolve(args.platform, args.limit)
+                max_posts = 30 if args.max_posts is None else args.max_posts
+                bundle.pack(args.file, args.output_dir or Path("bundle"), limit=limit, max_posts=max_posts,
+                            dry_run=args.dry_run, method=args.codec, stdout=args.stdout, password=password)
         elif args.command == "unpack":
             bundle.unpack(args.posts, args.output, password=password)
         else:
