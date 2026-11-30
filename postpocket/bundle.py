@@ -5,14 +5,15 @@ import sys
 from importlib.resources import files
 from pathlib import Path
 
-from . import chunker, codec, manifest, thread
+from . import archive, chunker, codec, manifest, thread
 
 
 def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int = 30,
          dry_run: bool = False, method: str = "gzip", stdout: bool = False) -> None:
     if max_posts < 1:
         raise ValueError("maximum post count must be positive")
-    data = source.read_bytes()
+    is_directory = source.is_dir()
+    data = archive.archive_directory(source) if is_directory else source.read_bytes()
     encoded = codec.encode(data, method)
     identifier = codec.sha256(data)[:12]
     _, chunks = thread.plan(len(encoded), identifier, limit)
@@ -25,7 +26,8 @@ def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int 
     if dry_run:
         return
     posts = thread.render(encoded, identifier, limit)
-    metadata = manifest.build(source.name, data, chunks, method)
+    name = source.resolve().name if is_directory else source.name
+    metadata = manifest.build(name, data, chunks, method, kind="dir" if is_directory else "file")
     destination.mkdir(parents=True, exist_ok=True)
     formatted = "\n\n---\n\n".join(posts) + "\n"
     if not stdout:

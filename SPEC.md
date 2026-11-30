@@ -18,5 +18,8 @@ part of the chunk data. The manifest's chunk count excludes the intro.
 The adjacent UTF-8 `manifest.json` identifies the original filename, byte
 size, full SHA-256 digest, chunk count, codec (`gzip` or `lzma`), and format
 version (1). `lzma` uses the LZMA-alone stream format, not XZ.
+File bundles use `type: "file"` (or omit `type` for legacy bundles). Directory
+bundles use `type: "dir"` and `archive: "tar"`; size and SHA-256 describe the
+tar bytes. Decoders output the archive rather than extracting its contents.
 Reassembly must check the manifest against the chunks and decoded bytes before
 writing the output.

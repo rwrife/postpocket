@@ -49,6 +49,11 @@ async function decodePosts(postsText, manifestText) {
       typeof manifest.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(manifest.sha256)) {
     throw new Error("Invalid or unsupported manifest.");
   }
+  const kind = manifest.type === undefined ? "file" : manifest.type;
+  if (!((kind === "file" && (manifest.archive === undefined || manifest.archive === null)) ||
+        (kind === "dir" && manifest.archive === "tar"))) {
+    throw new Error("Invalid manifest type or archive format.");
+  }
   const chunks = new Map();
   let id, total;
   for (const raw of postsText.split(/\r?\n/)) {
@@ -90,7 +95,7 @@ async function decodePosts(postsText, manifestText) {
   if (data.length !== manifest.size || digest !== manifest.sha256 || id !== digest.slice(0, 12)) {
     throw new Error("Manifest integrity check failed.");
   }
-  return { data, name: manifest.name };
+  return { data, name: kind === "dir" ? `${manifest.name}.tar` : manifest.name };
 }
 
 if (typeof document !== "undefined") {
