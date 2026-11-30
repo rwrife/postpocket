@@ -2,10 +2,11 @@
 
 import argparse
 import platform
+import sys
 from pathlib import Path
 
 from . import __version__
-from . import bundle, presets
+from . import bundle, presets, verify
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -26,6 +27,8 @@ def main(argv: list[str] | None = None) -> int:
     unpack = commands.add_parser("unpack", help="Rebuild a file from posts")
     unpack.add_argument("posts", type=Path)
     unpack.add_argument("-o", "--output", type=Path, required=True)
+    check = commands.add_parser("verify", help="Check a thread and its optional manifest")
+    check.add_argument("posts", type=Path)
     args = parser.parse_args(argv)
 
     if args.command == "doctor":
@@ -38,8 +41,16 @@ def main(argv: list[str] | None = None) -> int:
             limit = presets.resolve(args.platform, args.limit)
             bundle.pack(args.file, args.output_dir, limit=limit, max_posts=args.max_posts,
                         dry_run=args.dry_run, method=args.codec, stdout=args.stdout)
-        else:
+        elif args.command == "unpack":
             bundle.unpack(args.posts, args.output)
+        else:
+            errors, count, has_manifest = verify.inspect(args.posts)
+            if errors:
+                for error in errors:
+                    print(f"postpocket: {error}", file=sys.stderr)
+                return 1
+            integrity = "SHA-256 verified" if has_manifest else "no manifest; SHA-256 not checked"
+            print(f"OK: {count} chunks; {integrity}.")
     except (OSError, UnicodeError, ValueError) as exc:
         parser.exit(1, f"postpocket: {exc}\n")
     return 0

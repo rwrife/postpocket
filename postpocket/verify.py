@@ -82,7 +82,8 @@ def inspect(posts_path: Path) -> tuple[list[str], int, bool]:
         if not errors and metadata is not None:
             try:
                 decoded = codec.decode(encoded, metadata["codec"])
-                manifest.verify(metadata, identifier, total, decoded)
+                errors.extend(f"manifest integrity check failed: {error}"
+                              for error in manifest.problems(metadata, identifier, total, decoded))
             except ValueError as exc:
                 errors.append(str(exc))
     return errors, len(chunks), manifest_text is not None

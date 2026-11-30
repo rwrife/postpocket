@@ -30,8 +30,21 @@ def parse(text: str) -> dict:
     return manifest
 
 
-def verify(manifest: dict, identifier: str, total: int, data: bytes) -> None:
+def problems(manifest: dict, identifier: str, total: int, data: bytes) -> list[str]:
     digest = sha256(data)
-    if (manifest["chunks"] != total or manifest["size"] != len(data)
-            or manifest["sha256"] != digest or identifier != digest[:12]):
-        raise ValueError("manifest integrity check failed")
+    errors = []
+    if manifest["chunks"] != total:
+        errors.append(f"manifest chunk count is {manifest['chunks']}, got {total}")
+    if manifest["size"] != len(data):
+        errors.append(f"manifest size is {manifest['size']}, got {len(data)} bytes")
+    if manifest["sha256"] != digest:
+        errors.append("manifest SHA-256 does not match")
+    if identifier != digest[:12]:
+        errors.append("post ID does not match SHA-256")
+    return errors
+
+
+def verify(manifest: dict, identifier: str, total: int, data: bytes) -> None:
+    errors = problems(manifest, identifier, total, data)
+    if errors:
+        raise ValueError("manifest integrity check failed: " + "; ".join(errors))
