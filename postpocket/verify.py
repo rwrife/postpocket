@@ -5,13 +5,13 @@ import binascii
 import re
 from pathlib import Path
 
-from . import codec, manifest
+from . import bundle, manifest
 
 LINE = re.compile(r"pp:([0-9a-f]{12}):([1-9][0-9]*)/([1-9][0-9]*):(.*)")
 DATA = re.compile(r"[A-Za-z0-9_-]+")
 
 
-def inspect(posts_path: Path) -> tuple[list[str], int, bool]:
+def inspect(posts_path: Path, *, password: str | None = None) -> tuple[list[str], int, bool]:
     errors = []
     chunks: dict[int, str] = {}
     identifier = None
@@ -72,6 +72,8 @@ def inspect(posts_path: Path) -> tuple[list[str], int, bool]:
             metadata = manifest.parse(manifest_text)
         except ValueError as exc:
             errors.append(f"manifest: {exc}")
+    elif password is not None:
+        errors.append("a manifest is required to verify an encrypted bundle")
 
     if not errors:
         encoded = "".join(chunks[i] for i in range(1, total + 1))
@@ -81,9 +83,10 @@ def inspect(posts_path: Path) -> tuple[list[str], int, bool]:
             errors.append("bad base64url data")
         if not errors and metadata is not None:
             try:
-                decoded = codec.decode(encoded, metadata["codec"])
+                decoded, digest_data = bundle.decode_payload(encoded, metadata, password)
                 errors.extend(f"manifest integrity check failed: {error}"
-                              for error in manifest.problems(metadata, identifier, total, decoded))
+                              for error in manifest.problems(metadata, identifier, total, decoded,
+                                                             digest_data=digest_data))
             except ValueError as exc:
                 errors.append(str(exc))
     return errors, len(chunks), manifest_text is not None
