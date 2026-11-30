@@ -14,3 +14,6 @@ postpocket = "postpocket.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["postpocket*"]
+
+[tool.setuptools.package-data]
+postpocket = ["templates/*.html", "templates/*.js", "templates/*LICENSE.txt"]

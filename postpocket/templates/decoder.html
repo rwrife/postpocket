@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Postpocket decoder</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+    label, textarea { display: block; width: 100%; box-sizing: border-box; margin: 0.5rem 0; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Postpocket decoder</h1>
+    <p>Paste the post lines and the contents of the accompanying manifest.</p>
+    <label for="posts">Post lines</label>
+    <textarea id="posts" rows="12" cols="80"></textarea>
+    <label for="manifest">Manifest JSON</label>
+    <textarea id="manifest" rows="8" cols="80"></textarea>
+    <button id="decode" type="button">Decode and download</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+/*
+fflate 0.8.2, https://github.com/101arrowz/fflate
+/* FFLATE_LICENSE */
+*/
+/* FFLATE_SOURCE */
+  </script>
+  <script>
+async function decodePosts(postsText, manifestText) {
+  let manifest;
+  try { manifest = JSON.parse(manifestText); }
+  catch { throw new Error("Invalid manifest JSON."); }
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) ||
+      manifest.version !== 1 || manifest.codec !== "gzip" ||
+      typeof manifest.name !== "string" || !manifest.name ||
+      !Number.isSafeInteger(manifest.size) || manifest.size < 0 ||
+      !Number.isSafeInteger(manifest.chunks) || manifest.chunks < 1 ||
+      typeof manifest.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(manifest.sha256)) {
+    throw new Error("Invalid or unsupported manifest.");
+  }
+  const chunks = new Map();
+  let id, total;
+  for (const raw of postsText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line.startsWith("pp:")) continue;
+    const match = /^pp:([0-9a-f]{12}):([1-9][0-9]*)\/([1-9][0-9]*):([A-Za-z0-9_-]+)$/.exec(line);
+    if (!match) throw new Error("Invalid post line.");
+    const seq = Number(match[2]), count = Number(match[3]);
+    if (!Number.isSafeInteger(seq) || !Number.isSafeInteger(count) || seq > count) {
+      throw new Error("Invalid post sequence.");
+    }
+    if (id === undefined) { id = match[1]; total = count; }
+    if (id !== match[1] || total !== count) throw new Error("Inconsistent post ID or total.");
+    if (chunks.has(seq)) throw new Error(`Duplicate post ${seq}.`);
+    chunks.set(seq, match[4]);
+  }
+  if (id === undefined) throw new Error("No post lines found.");
+  if (chunks.size !== total) throw new Error(`Missing posts: expected ${total}, found ${chunks.size}.`);
+  if (total !== manifest.chunks) throw new Error("Manifest chunk count does not match.");
+  let encoded = "";
+  for (let seq = 1; seq <= total; seq++) encoded += chunks.get(seq);
+  let data;
+  try {
+    const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - encoded.length % 4) % 4);
+    const binary = atob(base64);
+    data = fflate.gunzipSync(Uint8Array.from(binary, c => c.charCodeAt(0)));
+  } catch { throw new Error("Invalid or corrupt base64 or gzip data."); }
+  if (!globalThis.crypto || !globalThis.crypto.subtle) throw new Error("SHA-256 is unavailable in this browser.");
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)),
+                            byte => byte.toString(16).padStart(2, "0")).join("");
+  if (data.length !== manifest.size || digest !== manifest.sha256 || id !== digest.slice(0, 12)) {
+    throw new Error("Manifest integrity check failed.");
+  }
+  return { data, name: manifest.name };
+}
+
+if (typeof document !== "undefined") {
+  document.getElementById("decode").addEventListener("click", async () => {
+    const status = document.getElementById("status");
+    try {
+      const result = await decodePosts(document.getElementById("posts").value,
+                                       document.getElementById("manifest").value);
+      const url = URL.createObjectURL(new Blob([result.data], {type: "application/octet-stream"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = result.name.replace(/[\\/]/g, "_");
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      status.textContent = "Verified and downloaded.";
+    } catch (error) {
+      status.textContent = `Unable to decode: ${error.message}`;
+    }
+  });
+}
+  </script>
+</body>
+</html>
