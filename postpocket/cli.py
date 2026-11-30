@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--platform", choices=[*presets.PRESETS, "custom"],
                       help="Use a platform's character limit")
     pack.add_argument("--limit", type=int, help="Override the post character limit")
-    pack.add_argument("--max-posts", type=int, default=30, help="Maximum chunks (default: 30)")
+    pack.add_argument("--max-posts", type=int, default=30, help="Maximum thread posts including the intro (default: 30)")
     pack.add_argument("--dry-run", action="store_true", help="Report size without writing a bundle")
     pack.add_argument("--codec", choices=["gzip", "lzma"], default="gzip")
     pack.add_argument("--stdout", action="store_true", help="Write posts to stdout instead of posts.txt")

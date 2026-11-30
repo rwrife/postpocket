@@ -11,6 +11,9 @@ SHA-256 digest. Sequence numbers start at 1 and run through `total`. `data` is
 a slice of the unpadded base64url encoding of the compressed file. Lines
 may be reordered; all must have the same ID and total, and each sequence must
 appear exactly once. Non-`pp:` lines may be ignored.
+The generated thread includes a numbered intro and a numbered header with an
+inclusive character count on every post. Headers and `---` separators are not
+part of the chunk data. The manifest's chunk count excludes the intro.
 
 The adjacent UTF-8 `manifest.json` identifies the original filename, byte
 size, full SHA-256 digest, chunk count, codec (`gzip` or `lzma`), and format
