@@ -5,7 +5,7 @@ import platform
 from pathlib import Path
 
 from . import __version__
-from . import bundle
+from . import bundle, presets
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,6 +16,11 @@ def main(argv: list[str] | None = None) -> int:
     pack = commands.add_parser("pack", help="Pack a file into posts")
     pack.add_argument("file", type=Path)
     pack.add_argument("--output-dir", type=Path, default=Path("bundle"))
+    pack.add_argument("--platform", choices=[*presets.PRESETS, "custom"],
+                      help="Use a platform's character limit")
+    pack.add_argument("--limit", type=int, help="Override the post character limit")
+    pack.add_argument("--max-posts", type=int, default=30, help="Maximum chunks (default: 30)")
+    pack.add_argument("--dry-run", action="store_true", help="Report size without writing a bundle")
     unpack = commands.add_parser("unpack", help="Rebuild a file from posts")
     unpack.add_argument("posts", type=Path)
     unpack.add_argument("-o", "--output", type=Path, required=True)
@@ -28,7 +33,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "pack":
-            bundle.pack(args.file, args.output_dir)
+            limit = presets.resolve(args.platform, args.limit)
+            bundle.pack(args.file, args.output_dir, limit=limit, max_posts=args.max_posts,
+                        dry_run=args.dry_run)
         else:
             bundle.unpack(args.posts, args.output)
     except (OSError, UnicodeError, ValueError) as exc:
