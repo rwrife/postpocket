@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "postpocket"
+version = "0.1.0"
+description = "Pack small files into self-decoding social posts"
+requires-python = ">=3.11"
+readme = "README.md"
+
+[project.scripts]
+postpocket = "postpocket.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["postpocket*"]

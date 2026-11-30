@@ -6,6 +6,13 @@
 
 Inspired by the "Minecraft from a single tweet" party trick — but made into an actual, reusable, boring-tech tool.
 
+## Getting started
+
+Requires Python 3.11 or newer. Install from a checkout with `pip install .`,
+then run `postpocket --version` or `postpocket doctor`.
+Packing and unpacking are not implemented yet; the example below describes
+the planned interface.
+
 ```
 # pack a file into a paste-ready thread
 postpocket pack ./tiny-app.html --platform x
