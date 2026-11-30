@@ -41,7 +41,7 @@ class DataUrlTests(unittest.TestCase):
             html.write_text(page.replace(match.group(1), damaged), encoding="utf-8")
             result = subprocess.run(["node", str(runner), str(html)], capture_output=True, text=True, check=False)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Gzip integrity check failed", result.stderr)
+            self.assertIn("Unable to decode", result.stderr)
 
     def test_exact_url_limit_and_oversize_report(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -65,3 +65,7 @@ class DataUrlTests(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
                 main(["pack", str(source), "--mode", "data-url", "--limit", "280"])
             self.assertEqual(error.exception.code, 1)
+            with patch("getpass.getpass") as prompt, contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    main(["pack", str(source), "--mode", "data-url", "--password"])
+            prompt.assert_not_called()

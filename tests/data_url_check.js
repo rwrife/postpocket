@@ -10,12 +10,13 @@ const document = {
   getElementById: id => id === "status" ? status : button,
   createElement: () => ({ click() {} })
 };
-class Blob { constructor(parts) { downloaded = Buffer.from(parts[0]); } }
-const URL = { createObjectURL: () => "blob:test", revokeObjectURL() {} };
-const context = vm.createContext({ document, Blob, URL, atob, setTimeout() {} });
+const URL = { createObjectURL: blob => { downloaded = blob; return "blob:test"; }, revokeObjectURL() {} };
+const context = vm.createContext({ document, Blob, URL, atob, Response, DecompressionStream, setTimeout() {} });
 for (const script of scripts) vm.runInContext(script[1], context);
-if (button.disabled || !button.click || !status.textContent.startsWith("Ready to download")) {
-  throw new Error(status.textContent);
-}
-button.click();
-process.stdout.write(downloaded.toString("base64"));
+vm.runInContext("ready", context).then(async () => {
+  if (button.disabled || !button.click || !status.textContent.startsWith("Ready to download")) {
+    throw new Error(status.textContent);
+  }
+  button.click();
+  process.stdout.write(Buffer.from(await downloaded.arrayBuffer()).toString("base64"));
+}).catch(error => { console.error(error.message); process.exitCode = 1; });

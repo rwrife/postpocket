@@ -29,7 +29,9 @@ without a manifest, only chunk structure and base64 are checked.
 For a small file, `postpocket pack ./tiny-app.html --mode data-url` prints one
 offline `data:text/html` URL. Paste it into a browser's address bar and use its
 download button. The command refuses URLs longer than 200,000 characters;
-browser limits vary. This mode uses gzip and does not create a thread or bundle.
+browser limits vary. This mode uses gzip and requires a browser with
+`DecompressionStream` support; it does not create a thread or bundle.
+It does not support `--password`; anyone with the URL can recover its contents.
 
 Alternatively, open `bundle/decoder.html` locally and paste the contents of
 `posts.txt` and `manifest.json`. Decoding and verification happen in your browser.
@@ -38,6 +40,15 @@ To pack a folder, use `postpocket pack ./my-folder`. Rebuild it with
 `postpocket unpack ./bundle/posts.txt -o my-folder.tar`; the browser downloads
 the same tar archive. Postpocket never extracts archives. Extract only archives
 you trust, using a tool that protects against unsafe paths and links.
+
+For encryption, install the optional dependency with `pip install '.[encryption]'`
+from a checkout, then use `postpocket pack ./tiny-app.html --password` and enter
+the passphrase at the prompt. Add `--password` to `unpack` or `verify`, or enter
+the passphrase in the browser decoder. The file bytes are encrypted, but the
+manifest still exposes the filename, original size, codec, and chunk count.
+Keep the passphrase separate from the posts. Losing it makes the file unrecoverable.
+If a native Windows ARM wheel for `cryptography` is unavailable, use x64 Python
+or install the compiler and library prerequisites needed to build it.
 
 Use `--platform x`, `x-free`, `mastodon`, or `bluesky` to select a character
 limit; `--limit N` overrides it (or supplies a limit for `--platform custom`).

@@ -12,30 +12,16 @@
     <button id="download" type="button" disabled>Download file</button>
   </main>
   <script>
-/*
-fflate 0.8.2, https://github.com/101arrowz/fflate
-/* FFLATE_LICENSE */
-*/
-/* FFLATE_SOURCE */
-  </script>
-  <script>
 const payload = /* PAYLOAD */;
 const filename = /* FILENAME */;
-try {
+const ready = (async () => {
+ try {
+  if (typeof DecompressionStream === "undefined") throw new Error("This browser does not support gzip decompression.");
   const compressed = Uint8Array.from(atob(payload), c => c.charCodeAt(0));
-  const data = fflate.gunzipSync(compressed);
-  if (compressed.length < 8) throw new Error("Invalid gzip footer.");
-  const footer = new DataView(compressed.buffer, compressed.byteOffset + compressed.length - 8, 8);
-  let crc = 0xffffffff;
-  for (const byte of data) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-  }
-  if ((~crc >>> 0) !== footer.getUint32(0, true) || (data.length >>> 0) !== footer.getUint32(4, true)) {
-    throw new Error("Gzip integrity check failed.");
-  }
+  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const data = await new Response(stream).arrayBuffer();
   const status = document.getElementById("status");
-  status.textContent = `Ready to download ${filename} (${data.length} bytes).`;
+  status.textContent = `Ready to download ${filename} (${data.byteLength} bytes).`;
   const button = document.getElementById("download");
   button.disabled = false;
   button.addEventListener("click", () => {
@@ -46,9 +32,10 @@ try {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   });
-} catch (error) {
+ } catch (error) {
   document.getElementById("status").textContent = `Unable to decode: ${error.message}`;
-}
+ }
+})();
   </script>
 </body>
 </html>
