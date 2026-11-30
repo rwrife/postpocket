@@ -12,12 +12,14 @@ Requires Python 3.11 or newer. Install from a checkout with `pip install .`,
 then run `postpocket --version` or `postpocket doctor`.
 Packing and unpacking work in the terminal and in the offline browser decoder.
 
-```
-# pack a file into a paste-ready thread
+```sh
+# Create a small file, then pack it into a paste-ready thread.
+python -c "from pathlib import Path; Path('tiny-app.html').write_text('<h1>Hello from Postpocket</h1>', encoding='utf-8')"
 postpocket pack ./tiny-app.html
 
 # Rebuild using posts.txt and the adjacent manifest.json:
 postpocket unpack ./bundle/posts.txt -o rebuilt.html
+python -c "from pathlib import Path; assert Path('tiny-app.html').read_bytes() == Path('rebuilt.html').read_bytes(); print('Round trip OK')"
 ```
 
 Alternatively, open `bundle/decoder.html` locally and paste the contents of
@@ -25,7 +27,7 @@ Alternatively, open `bundle/decoder.html` locally and paste the contents of
 
 Use `--platform x`, `x-free`, `mastodon`, or `bluesky` to select a character
 limit; `--limit N` overrides it (or supplies a limit for `--platform custom`).
-The defaults are 25,000 characters and at most 30 chunks. Use `--max-posts N`
+The defaults are 25,000 characters and at most 30 posts including the intro. Use `--max-posts N`
 to change the cap, and `--dry-run` to see the estimate without writing files.
 Limits are estimates and may differ from a platform's current rules.
 
@@ -54,4 +56,4 @@ to the redirected posts for unpacking. Size reports go to stderr in this mode.
 
 ## License
 
-MIT (see `LICENSE` once added).
+MIT; see [`LICENSE`](./LICENSE). The bundled decoder libraries retain their own licenses.

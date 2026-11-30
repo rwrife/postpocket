@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from postpocket import chunker, codec, presets
+from postpocket import chunker, codec, presets, thread
 from postpocket.cli import main
 
 
@@ -50,13 +50,14 @@ class GuardrailTests(unittest.TestCase):
             source, bundle = root / "input", root / "bundle"
             data = os.urandom(1000)
             source.write_bytes(data)
-            _, total = chunker.plan(len(codec.encode(data)), codec.sha256(data)[:12], 280)
+            _, chunks = thread.plan(len(codec.encode(data)), codec.sha256(data)[:12], 280)
+            total = chunks + 1
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(["pack", str(source), "--output-dir", str(bundle),
                                        "--limit", "280", "--max-posts", str(total)]), 0)
             posts = [line for line in (bundle / "posts.txt").read_text(encoding="utf-8").splitlines()
                      if line.startswith("pp:")]
-            self.assertEqual(len(posts), total)
+            self.assertEqual(len(posts), chunks)
             self.assertTrue(all(len(post) <= 280 for post in posts))
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):

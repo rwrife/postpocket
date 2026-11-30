@@ -5,7 +5,7 @@ import sys
 from importlib.resources import files
 from pathlib import Path
 
-from . import chunker, codec, manifest
+from . import chunker, codec, manifest, thread
 
 
 def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int = 30,
@@ -15,7 +15,8 @@ def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int 
     data = source.read_bytes()
     encoded = codec.encode(data, method)
     identifier = codec.sha256(data)[:12]
-    _, total = chunker.plan(len(encoded), identifier, limit)
+    _, chunks = thread.plan(len(encoded), identifier, limit)
+    total = chunks + 1
     print(f"Input: {len(data)} bytes; encoded: {len(encoded)} characters; "
           f"posts: {total}; limit: {limit} characters per post", file=sys.stderr if stdout else sys.stdout)
     if total > max_posts:
@@ -23,8 +24,8 @@ def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int 
                          "increase the limit or use a smaller file")
     if dry_run:
         return
-    posts = chunker.split(encoded, identifier, limit)
-    metadata = manifest.build(source.name, data, total, method)
+    posts = thread.render(encoded, identifier, limit)
+    metadata = manifest.build(source.name, data, chunks, method)
     destination.mkdir(parents=True, exist_ok=True)
     formatted = "\n\n---\n\n".join(posts) + "\n"
     if not stdout:
