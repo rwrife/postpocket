@@ -2,6 +2,7 @@
 
 import json
 
+from . import secret
 from .codec import sha256
 
 
@@ -33,11 +34,15 @@ def parse(text: str) -> dict:
             or len(manifest["sha256"]) != 64
             or any(c not in "0123456789abcdef" for c in manifest["sha256"])):
         raise ValueError("invalid manifest fields")
+    if type(manifest.get("encrypted", False)) is not bool:
+        raise ValueError("invalid encryption flag")
+    if manifest.get("encrypted", False):
+        secret.parameters(manifest)
     return manifest
 
 
-def problems(manifest: dict, identifier: str, total: int, data: bytes) -> list[str]:
-    digest = sha256(data)
+def problems(manifest: dict, identifier: str, total: int, data: bytes, *, digest_data: bytes | None = None) -> list[str]:
+    digest = sha256(data if digest_data is None else digest_data)
     errors = []
     if manifest["chunks"] != total:
         errors.append(f"manifest chunk count is {manifest['chunks']}, got {total}")
@@ -50,7 +55,7 @@ def problems(manifest: dict, identifier: str, total: int, data: bytes) -> list[s
     return errors
 
 
-def verify(manifest: dict, identifier: str, total: int, data: bytes) -> None:
-    errors = problems(manifest, identifier, total, data)
+def verify(manifest: dict, identifier: str, total: int, data: bytes, *, digest_data: bytes | None = None) -> None:
+    errors = problems(manifest, identifier, total, data, digest_data=digest_data)
     if errors:
         raise ValueError("manifest integrity check failed: " + "; ".join(errors))

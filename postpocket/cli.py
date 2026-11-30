@@ -1,12 +1,23 @@
 """Command-line interface for postpocket."""
 
 import argparse
+import getpass
 import platform
 import sys
+import warnings
 from pathlib import Path
 
 from . import __version__
 from . import bundle, presets, verify
+
+
+def _passphrase(prompt: str) -> str:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            return getpass.getpass(prompt)
+        except getpass.GetPassWarning as exc:
+            raise ValueError("cannot hide passphrase input; use an interactive terminal") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -24,11 +35,14 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--dry-run", action="store_true", help="Report size without writing a bundle")
     pack.add_argument("--codec", choices=["gzip", "lzma"], default="gzip")
     pack.add_argument("--stdout", action="store_true", help="Write posts to stdout instead of posts.txt")
+    pack.add_argument("--password", action="store_true", help="Prompt for a passphrase to encrypt the bundle")
     unpack = commands.add_parser("unpack", help="Rebuild a file from posts")
     unpack.add_argument("posts", type=Path)
     unpack.add_argument("-o", "--output", type=Path, required=True)
+    unpack.add_argument("--password", action="store_true", help="Prompt for the bundle passphrase")
     check = commands.add_parser("verify", help="Check a thread and its optional manifest")
     check.add_argument("posts", type=Path)
+    check.add_argument("--password", action="store_true", help="Prompt for the bundle passphrase")
     args = parser.parse_args(argv)
 
     if args.command == "doctor":
@@ -37,14 +51,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
+        password = None
+        if args.password:
+            password = _passphrase("Passphrase: ")
+            if not password:
+                raise ValueError("passphrase must not be empty")
+            if args.command == "pack" and password != _passphrase("Confirm passphrase: "):
+                raise ValueError("passphrases do not match")
         if args.command == "pack":
             limit = presets.resolve(args.platform, args.limit)
             bundle.pack(args.file, args.output_dir, limit=limit, max_posts=args.max_posts,
-                        dry_run=args.dry_run, method=args.codec, stdout=args.stdout)
+                        dry_run=args.dry_run, method=args.codec, stdout=args.stdout, password=password)
         elif args.command == "unpack":
-            bundle.unpack(args.posts, args.output)
+            bundle.unpack(args.posts, args.output, password=password)
         else:
-            errors, count, has_manifest = verify.inspect(args.posts)
+            errors, count, has_manifest = verify.inspect(args.posts, password=password)
             if errors:
                 for error in errors:
                     print(f"postpocket: {error}", file=sys.stderr)
@@ -53,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"OK: {count} chunks; {integrity}.")
     except (OSError, UnicodeError, ValueError) as exc:
         parser.exit(1, f"postpocket: {exc}\n")
+    except EOFError:
+        parser.exit(1, "postpocket: could not read passphrase\n")
     return 0
 
 

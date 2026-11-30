@@ -18,6 +18,8 @@
     <textarea id="posts" rows="12" cols="80"></textarea>
     <label for="manifest">Manifest JSON</label>
     <textarea id="manifest" rows="8" cols="80"></textarea>
+    <label for="password">Passphrase (for encrypted bundles)</label>
+    <input id="password" type="password" autocomplete="off">
     <button id="decode" type="button">Decode and download</button>
     <p id="status" role="status" aria-live="polite"></p>
   </main>
@@ -37,7 +39,20 @@ Modified to return raw bytes instead of guessing text encoding.
 /* LZMA_SOURCE */
   </script>
   <script>
-async function decodePosts(postsText, manifestText) {
+/*
+scrypt-js 3.0.1, https://github.com/ricmoo/scrypt-js
+/* SCRYPT_LICENSE */
+*/
+/* SCRYPT_SOURCE */
+  </script>
+  <script>
+function fromBase64Url(text) {
+  if (typeof text !== "string" || !/^[A-Za-z0-9_-]+$/.test(text)) throw new Error("Invalid base64url data.");
+  const base64 = text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - text.length % 4) % 4);
+  return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+}
+
+async function decodePosts(postsText, manifestText, password = "") {
   let manifest;
   try { manifest = JSON.parse(manifestText); }
   catch { throw new Error("Invalid manifest JSON."); }
@@ -54,6 +69,12 @@ async function decodePosts(postsText, manifestText) {
         (kind === "dir" && manifest.archive === "tar"))) {
     throw new Error("Invalid manifest type or archive format.");
   }
+  if (manifest.encrypted !== undefined && typeof manifest.encrypted !== "boolean") {
+    throw new Error("Invalid encryption flag.");
+  }
+  const encrypted = manifest.encrypted === true;
+  if (encrypted && !password) throw new Error("Enter the passphrase for this encrypted bundle.");
+  if (!encrypted && password) throw new Error("This bundle is not encrypted.");
   const chunks = new Map();
   let id, total;
   for (const raw of postsText.split(/\r?\n/)) {
@@ -75,11 +96,33 @@ async function decodePosts(postsText, manifestText) {
   if (total !== manifest.chunks) throw new Error("Manifest chunk count does not match.");
   let encoded = "";
   for (let seq = 1; seq <= total; seq++) encoded += chunks.get(seq);
+  let payload;
+  try {
+    payload = fromBase64Url(encoded);
+  } catch { throw new Error("Invalid base64 data."); }
+  if (!globalThis.crypto || !globalThis.crypto.subtle) throw new Error("Cryptography is unavailable in this browser.");
+  let compressed = payload;
+  if (encrypted) {
+    const kdf = manifest.kdf;
+    if (!kdf || kdf.name !== "scrypt" || kdf.n !== 32768 || kdf.r !== 8 || kdf.p !== 1) {
+      throw new Error("Invalid or unsupported encryption parameters.");
+    }
+    let salt, nonce;
+    try { salt = fromBase64Url(kdf.salt); nonce = fromBase64Url(manifest.nonce); }
+    catch { throw new Error("Invalid encryption salt or nonce."); }
+    if (salt.length !== 16 || nonce.length !== 12) throw new Error("Invalid encryption salt or nonce length.");
+    const text = new TextEncoder();
+    const aad = text.encode(JSON.stringify([manifest.version, manifest.codec, manifest.name,
+                                            manifest.size, kind, manifest.archive ?? null]));
+    const rawKey = await scrypt.scrypt(text.encode(password), salt, 32768, 8, 1, 32);
+    const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["decrypt"]);
+    try {
+      compressed = new Uint8Array(await crypto.subtle.decrypt(
+        {name: "AES-GCM", iv: nonce, additionalData: aad, tagLength: 128}, key, payload));
+    } catch { throw new Error("Incorrect passphrase or corrupted encrypted bundle."); }
+  }
   let data;
   try {
-    const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - encoded.length % 4) % 4);
-    const binary = atob(base64);
-    const compressed = Uint8Array.from(binary, c => c.charCodeAt(0));
     if (manifest.codec === "gzip") {
       data = fflate.gunzipSync(compressed);
     } else {
@@ -89,8 +132,7 @@ async function decodePosts(postsText, manifestText) {
       data = Uint8Array.from(bytes, byte => byte & 255);
     }
   } catch { throw new Error("Invalid or corrupt base64 or compressed data."); }
-  if (!globalThis.crypto || !globalThis.crypto.subtle) throw new Error("SHA-256 is unavailable in this browser.");
-  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)),
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encrypted ? payload : data)),
                             byte => byte.toString(16).padStart(2, "0")).join("");
   if (data.length !== manifest.size || digest !== manifest.sha256 || id !== digest.slice(0, 12)) {
     throw new Error("Manifest integrity check failed.");
@@ -103,7 +145,8 @@ if (typeof document !== "undefined") {
     const status = document.getElementById("status");
     try {
       const result = await decodePosts(document.getElementById("posts").value,
-                                       document.getElementById("manifest").value);
+                                       document.getElementById("manifest").value,
+                                       document.getElementById("password").value);
       const url = URL.createObjectURL(new Blob([result.data], {type: "application/octet-stream"}));
       const link = document.createElement("a");
       link.href = url;

@@ -5,17 +5,27 @@ import sys
 from importlib.resources import files
 from pathlib import Path
 
-from . import archive, chunker, codec, manifest, thread
+from . import archive, chunker, codec, manifest, secret, thread
 
 
 def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int = 30,
-         dry_run: bool = False, method: str = "gzip", stdout: bool = False) -> None:
+         dry_run: bool = False, method: str = "gzip", stdout: bool = False,
+         password: str | None = None) -> None:
     if max_posts < 1:
         raise ValueError("maximum post count must be positive")
     is_directory = source.is_dir()
     data = archive.archive_directory(source) if is_directory else source.read_bytes()
-    encoded = codec.encode(data, method)
-    identifier = codec.sha256(data)[:12]
+    name = source.resolve().name if is_directory else source.name
+    metadata = manifest.build(name, data, 1, method, kind="dir" if is_directory else "file")
+    compressed = codec.compress(data, method)
+    if password is not None:
+        payload, salt, nonce = secret.encrypt(compressed, password, secret.associated_data(metadata))
+        metadata.update(secret.metadata(salt, nonce))
+        metadata["sha256"] = codec.sha256(payload)
+    else:
+        payload = compressed
+    encoded = codec.encode_bytes(payload)
+    identifier = metadata["sha256"][:12]
     _, chunks = thread.plan(len(encoded), identifier, limit)
     total = chunks + 1
     print(f"Input: {len(data)} bytes; encoded: {len(encoded)} characters; "
@@ -26,8 +36,7 @@ def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int 
     if dry_run:
         return
     posts = thread.render(encoded, identifier, limit)
-    name = source.resolve().name if is_directory else source.name
-    metadata = manifest.build(name, data, chunks, method, kind="dir" if is_directory else "file")
+    metadata["chunks"] = chunks
     destination.mkdir(parents=True, exist_ok=True)
     formatted = "\n\n---\n\n".join(posts) + "\n"
     if not stdout:
@@ -43,14 +52,33 @@ def pack(source: Path, destination: Path, *, limit: int = 25000, max_posts: int 
     lzma_license = templates.joinpath("lzma-LICENSE.txt").read_text(encoding="utf-8")
     html = html.replace("/* LZMA_LICENSE */", lzma_license.replace("*/", "* /"))
     html = html.replace("/* LZMA_SOURCE */", lzma_library)
+    scrypt_library = templates.joinpath("scrypt.js").read_text(encoding="utf-8")
+    scrypt_license = templates.joinpath("scrypt-LICENSE.txt").read_text(encoding="utf-8")
+    html = html.replace("/* SCRYPT_LICENSE */", scrypt_license.replace("*/", "* /"))
+    html = html.replace("/* SCRYPT_SOURCE */", scrypt_library)
     (destination / "decoder.html").write_text(html, encoding="utf-8")
     if stdout:
         sys.stdout.write(formatted)
 
 
-def unpack(posts_path: Path, output: Path) -> None:
+def decode_payload(encoded: str, metadata: dict, password: str | None) -> tuple[bytes, bytes | None]:
+    payload = codec.decode_bytes(encoded)
+    if metadata.get("encrypted", False):
+        if password is None:
+            raise ValueError("encrypted bundle requires --password")
+        salt, nonce = secret.parameters(metadata)
+        compressed = secret.decrypt(payload, password, salt, nonce, secret.associated_data(metadata))
+        digest_data = payload
+    else:
+        if password is not None:
+            raise ValueError("bundle is not encrypted")
+        compressed, digest_data = payload, None
+    return codec.decompress(compressed, metadata["codec"]), digest_data
+
+
+def unpack(posts_path: Path, output: Path, *, password: str | None = None) -> None:
     metadata = manifest.parse((posts_path.parent / "manifest.json").read_text(encoding="utf-8"))
     identifier, encoded, total = chunker.join(posts_path.read_text(encoding="utf-8"))
-    data = codec.decode(encoded, metadata["codec"])
-    manifest.verify(metadata, identifier, total, data)
+    data, digest_data = decode_payload(encoded, metadata, password)
+    manifest.verify(metadata, identifier, total, data, digest_data=digest_data)
     output.write_bytes(data)

@@ -34,6 +34,15 @@ To pack a folder, use `postpocket pack ./my-folder`. Rebuild it with
 the same tar archive. Postpocket never extracts archives. Extract only archives
 you trust, using a tool that protects against unsafe paths and links.
 
+For encryption, install the optional dependency with `pip install '.[encryption]'`
+from a checkout, then use `postpocket pack ./tiny-app.html --password` and enter
+the passphrase at the prompt. Add `--password` to `unpack` or `verify`, or enter
+the passphrase in the browser decoder. The file bytes are encrypted, but the
+manifest still exposes the filename, original size, codec, and chunk count.
+Keep the passphrase separate from the posts. Losing it makes the file unrecoverable.
+If a native Windows ARM wheel for `cryptography` is unavailable, use x64 Python
+or install the compiler and library prerequisites needed to build it.
+
 Use `--platform x`, `x-free`, `mastodon`, or `bluesky` to select a character
 limit; `--limit N` overrides it (or supplies a limit for `--platform custom`).
 The defaults are 25,000 characters and at most 30 posts including the intro. Use `--max-posts N`
