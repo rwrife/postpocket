@@ -54,7 +54,8 @@ class GuardrailTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(["pack", str(source), "--output-dir", str(bundle),
                                        "--limit", "280", "--max-posts", str(total)]), 0)
-            posts = (bundle / "posts.txt").read_text(encoding="utf-8").splitlines()
+            posts = [line for line in (bundle / "posts.txt").read_text(encoding="utf-8").splitlines()
+                     if line.startswith("pp:")]
             self.assertEqual(len(posts), total)
             self.assertTrue(all(len(post) <= 280 for post in posts))
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

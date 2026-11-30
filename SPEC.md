@@ -8,11 +8,12 @@ pp:<id>:<sequence>/<total>:<data>
 
 `id` is the first 12 lowercase hexadecimal characters of the original file's
 SHA-256 digest. Sequence numbers start at 1 and run through `total`. `data` is
-a slice of the unpadded base64url encoding of the gzip-compressed file. Lines
+a slice of the unpadded base64url encoding of the compressed file. Lines
 may be reordered; all must have the same ID and total, and each sequence must
 appear exactly once. Non-`pp:` lines may be ignored.
 
 The adjacent UTF-8 `manifest.json` identifies the original filename, byte
-size, full SHA-256 digest, chunk count, codec (`gzip`), and format version (1).
+size, full SHA-256 digest, chunk count, codec (`gzip` or `lzma`), and format
+version (1). `lzma` uses the LZMA-alone stream format, not XZ.
 Reassembly must check the manifest against the chunks and decoded bytes before
 writing the output.
