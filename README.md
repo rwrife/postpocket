@@ -29,6 +29,11 @@ without a manifest, only chunk structure and base64 are checked.
 Alternatively, open `bundle/decoder.html` locally and paste the contents of
 `posts.txt` and `manifest.json`. Decoding and verification happen in your browser.
 
+To pack a folder, use `postpocket pack ./my-folder`. Rebuild it with
+`postpocket unpack ./bundle/posts.txt -o my-folder.tar`; the browser downloads
+the same tar archive. Postpocket never extracts archives. Extract only archives
+you trust, using a tool that protects against unsafe paths and links.
+
 Use `--platform x`, `x-free`, `mastodon`, or `bluesky` to select a character
 limit; `--limit N` overrides it (or supplies a limit for `--platform custom`).
 The defaults are 25,000 characters and at most 30 posts including the intro. Use `--max-posts N`

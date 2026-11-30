@@ -5,9 +5,12 @@ import json
 from .codec import sha256
 
 
-def build(name: str, data: bytes, chunks: int, method: str = "gzip") -> dict:
-    return {"version": 1, "name": name, "size": len(data), "chunks": chunks,
-            "sha256": sha256(data), "codec": method}
+def build(name: str, data: bytes, chunks: int, method: str = "gzip", *, kind: str = "file") -> dict:
+    result = {"version": 1, "name": name, "size": len(data), "chunks": chunks,
+              "sha256": sha256(data), "codec": method, "type": kind}
+    if kind == "dir":
+        result["archive"] = "tar"
+    return result
 
 
 def parse(text: str) -> dict:
@@ -20,6 +23,9 @@ def parse(text: str) -> dict:
     if (type(manifest.get("version")) is not int or manifest["version"] != 1
             or manifest.get("codec") not in ("gzip", "lzma")):
         raise ValueError("unsupported manifest version or codec")
+    kind, archive_format = manifest.get("type", "file"), manifest.get("archive")
+    if not ((kind == "file" and archive_format is None) or (kind == "dir" and archive_format == "tar")):
+        raise ValueError("invalid manifest type or archive format")
     if (not isinstance(manifest.get("name"), str) or not manifest["name"]
             or type(manifest.get("size")) is not int or manifest["size"] < 0
             or type(manifest.get("chunks")) is not int or manifest["chunks"] < 1
